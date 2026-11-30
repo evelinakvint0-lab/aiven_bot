@@ -19,7 +19,6 @@ MODE_SETTINGS = {
     "clingy": {"max_pings": 8, "interval_min": (30, 120)},
 }
 
-
 async def proactive_loop(bot: Bot):
     while True:
         try:
@@ -27,7 +26,6 @@ async def proactive_loop(bot: Bot):
         except Exception as e:
             logging.error(f"proactive error: {e}")
         await asyncio.sleep(900)
-
 
 async def _proactive_tick(bot: Bot):
     now = datetime.now(TZ)
@@ -81,6 +79,10 @@ async def _proactive_tick(bot: Bot):
         prompt = random.choice(PROACTIVE_PROMPTS)
 
     text = await ask_aiiven(prompt)
+    
+    # Если текст пустой (ошибка), просто выходим, не отправляем спам
+    if not text:
+        return
 
     try:
         await bot.send_message(config.owner_id, text)
@@ -100,8 +102,6 @@ async def _proactive_tick(bot: Bot):
             data["evening_sent"] = True
 
     await mutate(_update)
-    logging.info(f"Proactive sent: {text[:60]}")
-
 
 async def holiday_loop(bot: Bot):
     while True:
@@ -110,7 +110,6 @@ async def holiday_loop(bot: Bot):
         except Exception as e:
             logging.error(f"holiday error: {e}")
         await asyncio.sleep(1800)
-
 
 async def _holiday_tick(bot: Bot):
     now = datetime.now(TZ)
@@ -129,9 +128,12 @@ async def _holiday_tick(bot: Bot):
 
     event = memory[today]
     greeting = await ask_aiiven(
-        f"Сегодня {event}. Напиши поздравление госпоже в своём стиле. "
-        f"Коротко, 2-3 предложения."
+        f"Сегодня {event}. Напиши поздравление госпоже в своём стиле. Коротко, 2-3 предложения."
     )
+    
+    if not greeting:
+        return
+
     try:
         await bot.send_message(config.owner_id, f"🎉 {greeting}")
     except Exception as e:
@@ -142,4 +144,3 @@ async def _holiday_tick(bot: Bot):
         data[sent_key] = True
 
     await mutate(_mark)
-    logging.info(f"Holiday sent: {event}")
