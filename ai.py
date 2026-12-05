@@ -82,7 +82,7 @@ async def ask_with_media(prompt: str, media_bytes: bytes, mime_type: str) -> str
                 config=types.GenerateContentConfig(
                     system_instruction=CHARACTER_PROMPT,
                     temperature=0.75,
-                    max_output_tokens=500,
+                    max_output_tokens=1000,
                 ),
             ),
             timeout=60,
