@@ -46,7 +46,7 @@ async def ask_aiiven(prompt: str, context: str = "") -> str | None:
                 config=types.GenerateContentConfig(
                     system_instruction=CHARACTER_PROMPT,
                     temperature=0.75, # Снижаем температуру, чтобы не сходил с ума
-                    max_output_tokens=500,
+                    max_output_tokens=1000,
                 ),
             ),
             timeout=40,
