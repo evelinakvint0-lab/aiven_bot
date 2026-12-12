@@ -10,19 +10,13 @@ from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_applicati
 
 from config import config
 from handlers import router
-from scheduler import proactive_loop, holiday_loop
 from storage import mutate
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 TZ = ZoneInfo("Asia/Almaty")
-
 bot = Bot(token=config.bot_token)
 dp = Dispatcher()
-
 
 class LastMessageMiddleware(BaseMiddleware):
     async def __call__(self, handler, event, data):
@@ -35,39 +29,28 @@ class LastMessageMiddleware(BaseMiddleware):
                 logging.error(f"middleware error: {e}")
         return await handler(event, data)
 
-
 router.message.middleware(LastMessageMiddleware())
 dp.include_router(router)
-
 
 async def on_startup(bot: Bot):
     await bot.set_webhook(
         f"{config.base_url}{config.webhook_path}",
         allowed_updates=["message"],
-        drop_pending_updates=False,
+        drop_pending_updates=True, # Очищаем старые зависшие сообщения
     )
     await bot.set_my_commands([
         BotCommand(command="start", description="Приветствие"),
-        BotCommand(command="help", description="Справка"),
-        BotCommand(command="mode", description="Режим навязчивости"),
-        BotCommand(command="remember", description="Запомнить дату"),
-        BotCommand(command="memory", description="Мои даты"),
-        BotCommand(command="reset", description="Сбросить диалог"),
-        BotCommand(command="backup", description="Выгрузить память"),
-        BotCommand(command="myid", description="Мой ID"),
+        BotCommand(command="help", description="Что я умею"),
+        BotCommand(command="reset", description="Стереть память"),
+        BotCommand(command="backup", description="Сохранить историю"),
     ])
-    asyncio.create_task(proactive_loop(bot))
-    asyncio.create_task(holiday_loop(bot))
-    logging.info("Бот запущен")
-
+    logging.info("Джокер запущен и готов к общению")
 
 async def on_shutdown(bot: Bot):
     await bot.delete_webhook()
 
-
 async def health(request):
     return web.Response(text="OK")
-
 
 def main():
     app = web.Application()
@@ -77,7 +60,6 @@ def main():
     dp.startup.register(on_startup)
     dp.shutdown.register(on_shutdown)
     web.run_app(app, host="0.0.0.0", port=config.port)
-
 
 if __name__ == "__main__":
     main()
