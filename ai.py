@@ -10,12 +10,12 @@ from prompts import CHARACTER_PROMPT
 from storage import get_key, mutate
 
 client = genai.Client(api_key=config.gemini_key)
-# Используем самую стабильную модель
-MODEL = "gemini-3.5-flash" 
+MODEL = "gemini-1.5-flash" 
 
 def _build_contents(history: list, user_text: str) -> list:
     contents = []
-    for item in history[-10:]:
+    # Берем последние 20 сообщений (10 пар "вопрос-ответ")
+    for item in history[-20:]:
         contents.append(types.Content(
             role=item["role"],
             parts=[types.Part(text=item["text"])],
@@ -31,10 +31,10 @@ async def _save_exchange(user_text: str, model_text: str) -> None:
         history = data.get("history", [])
         history.append({"role": "user", "text": user_text})
         history.append({"role": "model", "text": model_text})
-        data["history"] = history[-20:]
+        data["history"] = history[-20:] # Храним только 20 последних
     await mutate(_mut)
 
-async def ask_aiiven(prompt: str, context: str = "") -> str | None:
+async def ask_aiiven(prompt: str, context: str = "") -> str:
     history = await get_key("history", [])
     user_text = prompt if not context else f"{context}\n\n{prompt}"
 
@@ -45,25 +45,28 @@ async def ask_aiiven(prompt: str, context: str = "") -> str | None:
                 contents=_build_contents(history, user_text),
                 config=types.GenerateContentConfig(
                     system_instruction=CHARACTER_PROMPT,
-                    temperature=0.75, # Снижаем температуру, чтобы не сходил с ума
-                    max_output_tokens=1000,
+                    temperature=0.85, 
+                    max_output_tokens=1000, # Увеличили, чтобы не обрывалось
                 ),
             ),
-            timeout=40,
+            timeout=45,
         )
         text = response.text
         if not text:
-            return None
+            return "Мой разум пуст, госпожа. Это бывает. Повторите."
             
-        # Очистка от технических символов, если нейросеть их выдала
+        # Очистка от технических символов
         text = re.sub(r'^\s*[\*\-\d\.]+\s*', '', text)
         if "* Tone:" in text or "Short (" in text:
             return "Я сегодня не в настроении разговаривать техническими терминами, госпожа."
             
-        return text.strip()
+        text = text.strip()
     except Exception as e:
         logging.error(f"Gemini error: {e}")
-        return None # При ошибке молчим, не пишем в чат
+        return f"Госпожа, мои шестерёнки заело. Ошибка: {str(e)[:60]}..."
+
+    await _save_exchange(prompt, text)
+    return text
 
 async def ask_with_media(prompt: str, media_bytes: bytes, mime_type: str) -> str | None:
     try:
@@ -81,7 +84,7 @@ async def ask_with_media(prompt: str, media_bytes: bytes, mime_type: str) -> str
                 ],
                 config=types.GenerateContentConfig(
                     system_instruction=CHARACTER_PROMPT,
-                    temperature=0.75,
+                    temperature=0.85,
                     max_output_tokens=1000,
                 ),
             ),
@@ -93,7 +96,7 @@ async def ask_with_media(prompt: str, media_bytes: bytes, mime_type: str) -> str
         return text.strip()
     except Exception as e:
         logging.error(f"Gemini media error: {e}")
-        return None
+        return "Госпожа, я не могу это разглядеть. Мои оптические сенсоры сегодня пьяны."
 
 async def reset_history() -> None:
     def _mut(data: dict) -> None:
