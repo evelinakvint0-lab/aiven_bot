@@ -10,7 +10,7 @@ from prompts import CHARACTER_PROMPT
 from storage import get_key, mutate
 
 client = genai.Client(api_key=config.gemini_key)
-MODEL = "gemini-1.5-flash" 
+MODEL = "gemini-4-hydrogen" 
 
 def _build_contents(history: list, user_text: str) -> list:
     contents = []
